@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,9 +26,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -51,6 +58,7 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
     val uiState = viewModel.uiState
     var bottomSheetShowing by remember { mutableStateOf(false) }
     val bottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var loginPromptDialogShowing by remember { mutableStateOf(false) }
 
     Scaffold { paddingValues ->
         Column(
@@ -61,32 +69,40 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            Text(
-                text = when (uiState) {
-                    HomeState.NotLoggedIn -> "Log in to view your ID code"
-                    HomeState.FetchingCode -> "Fetching your ID code..."
-                    HomeState.GeneratingImage -> "Generating image..."
-                    HomeState.CodeReady -> "This code will expire at 14:17"
-                    is HomeState.Error -> "Error: ${uiState.message}"
-                    else -> ""
-                },
-                style = MaterialTheme.typography.headlineSmall
-            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = when (uiState) {
+                        HomeState.NotLoggedIn -> "All set! Just waiting for..."
+                        HomeState.FetchingCode -> "Fetching your ID code..."
+                        HomeState.GeneratingImage -> "Generating image..."
+                        HomeState.CodeReady -> "ID code is ready!"
+                        is HomeState.Error -> uiState.message
+                        else -> ""
+                    },
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Text(
+                    text = when (uiState) {
+                        HomeState.NotLoggedIn -> "login to get your ID code"
+                        HomeState.FetchingCode,
+                        HomeState.GeneratingImage -> "please wait"
+                        HomeState.CodeReady -> "will expire at 12:07"
+                        is HomeState.Error -> uiState.message
+                        else -> ""
+                    },
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
 
             Box(
                 modifier = Modifier.size(250.dp),
                 contentAlignment = Alignment.Center
             ) {
                 when (uiState) {
-                    HomeState.NotLoggedIn -> Icon(
-                        imageVector = if (viewModel.codeType == CodeType.QR_CODE)
-                            Icons.Default.QrCode2
-                        else ImageVector.vectorResource(R.drawable.barcode_24px),
-                        contentDescription = null,
-                        modifier = Modifier.size(250.dp),
-                        tint = ComposeColor.LightGray
-                    )
-
                     HomeState.CodeReady -> viewModel.imageBitmap?.let {
                         Image(
                             bitmap = it,
@@ -101,47 +117,67 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
                     HomeState.FetchingCode,
                     HomeState.GeneratingImage -> CircularProgressIndicator()
 
-                    is HomeState.Error -> Text("Failed to load code", color = ComposeColor.Red)
-                    else -> {}
+                    else -> Icon(
+                        imageVector = if (viewModel.codeType == CodeType.QR_CODE)
+                            Icons.Default.QrCode2
+                        else ImageVector.vectorResource(R.drawable.barcode_24px),
+                        contentDescription = null,
+                        modifier = Modifier.size(250.dp),
+                        tint = Color.LightGray
+                    )
                 }
             }
 
             HorizontalFloatingToolbar(
                 expanded = true,
                 floatingActionButton = {
-                    FloatingToolbarDefaults.StandardFloatingActionButton(onClick = {
-                        viewModel.refetchCode()
-                    }) {
-                        Icon(Icons.Filled.Refresh, "Refresh")
+                    SimpleFAB(
+                        image = Icons.Filled.Refresh,
+                        description = "Refresh"
+                    ) {
+                        if (uiState == HomeState.NotLoggedIn)
+                            loginPromptDialogShowing = true
+                        else viewModel.refetchCode()
                     }
                 },
                 content = {
-                    IconButton(onClick = {
-                        when (uiState) {
-                            HomeState.NotLoggedIn -> bottomSheetShowing = true
-                            else -> viewModel.logout()
+                    when (uiState) {
+                        HomeState.NotLoggedIn -> {
+                            SimpleIconButton(
+                                image = Icons.AutoMirrored.Outlined.Login,
+                                description = "Login"
+                            ) { bottomSheetShowing = true }
                         }
-                    }) {
-                        Icon(
-                            imageVector = when (uiState) {
-                                HomeState.NotLoggedIn -> Icons.AutoMirrored.Outlined.Login
-                                else -> Icons.AutoMirrored.Outlined.Logout
-                            },
-                            contentDescription = null
-                        )
+                        else -> {
+                            SimpleIconButton(
+                                image = Icons.AutoMirrored.Outlined.Logout,
+                                description = "Logout"
+                            ) {
+                                if (uiState == HomeState.NotLoggedIn)
+                                    loginPromptDialogShowing = true
+                                else viewModel.logout()
+                            }
+                        }
                     }
 
-                    IconButton(onClick = { viewModel.toggleCodeType() }) {
-                        Icon(
-                            imageVector = if (viewModel.codeType == CodeType.QR_CODE)
-                                ImageVector.vectorResource(R.drawable.barcode_24px)
-                            else Icons.Default.QrCode2,
-                            contentDescription = "Toggle code type"
-                        )
+                    SimpleIconButton(
+                        image = if (viewModel.codeType == CodeType.QR_CODE)
+                            ImageVector.vectorResource(R.drawable.barcode_24px)
+                        else Icons.Default.QrCode2,
+                        description = "Toggle code type"
+                    ) {
+                        if (uiState == HomeState.NotLoggedIn)
+                            loginPromptDialogShowing = true
+                        else viewModel.toggleCodeType()
                     }
 
-                    IconButton(onClick = { /* Info dialog or navigation */ }) {
-                        Icon(Icons.Outlined.Info, contentDescription = "Info")
+                    SimpleIconButton(
+                        image = Icons.Outlined.Info,
+                        description = "More information"
+                    ) {
+                        if (uiState == HomeState.NotLoggedIn)
+                            loginPromptDialogShowing = true
+                        else { /*TODO*/ }
                     }
                 }
             )
@@ -153,7 +189,7 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
             onDismissRequest = { bottomSheetShowing = false },
             sheetState = bottomSheetState
         ) {
-            Box(modifier = Modifier.fillMaxHeight(0.7f)) {
+            Box(modifier = Modifier.fillMaxHeight(0.65f)) {
                 LoginWebView(
                     onLogin = {
                         bottomSheetShowing = false
@@ -163,4 +199,98 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
             }
         }
     }
+
+    if (loginPromptDialogShowing) {
+        LoginPromptDialog(
+            onDismiss = { loginPromptDialogShowing = false },
+            onLoginClick = {
+                loginPromptDialogShowing = false
+                bottomSheetShowing = true
+            }
+        )
+    }
+}
+
+@Composable
+fun LoginPromptDialog(
+    onDismiss: () -> Unit,
+    onLoginClick: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Login Required")
+        },
+        text = {
+            Text("The requested operation requires you to be logged in.")
+        },
+        confirmButton = {
+            TextButton(onClick = onLoginClick) {
+                Text("Login")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Dismiss")
+            }
+        }
+    )
+}
+
+@Composable
+private fun SimpleIconButton(
+    image: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    SimpleTooltipBox(
+        description = description
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                imageVector = image,
+                contentDescription = description
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SimpleFAB(
+    image: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    SimpleTooltipBox(
+        description = description
+    ) {
+        FloatingToolbarDefaults.StandardFloatingActionButton(
+            onClick = onClick
+        ) {
+            Icon(
+                imageVector = image,
+                contentDescription = description
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SimpleTooltipBox(
+    description: String,
+    content: @Composable () -> Unit
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            TooltipAnchorPosition.Above,
+            4.dp
+        ),
+        tooltip = {
+            PlainTooltip { Text(description) }
+        },
+        state = rememberTooltipState(),
+        content = content
+    )
 }
