@@ -1,5 +1,11 @@
 package io.github.redbeanw44602.pddid.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
@@ -51,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 import io.github.redbeanw44602.pddid.R
 import io.github.redbeanw44602.pddid.data.CodeType
+import io.github.redbeanw44602.pddid.util.getAccessToken
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -59,6 +67,7 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
     var bottomSheetShowing by remember { mutableStateOf(false) }
     val bottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var loginPromptDialogShowing by remember { mutableStateOf(false) }
+    var moreInformationDialogShowing by remember { mutableStateOf(false) }
 
     Scaffold { paddingValues ->
         Column(
@@ -69,62 +78,69 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = when (uiState) {
-                        HomeState.NotLoggedIn -> "All set! Just waiting for..."
-                        HomeState.FetchingCode -> "Fetching your ID code..."
-                        HomeState.GeneratingImage -> "Generating image..."
-                        HomeState.CodeReady -> "ID code is ready!"
-                        is HomeState.Error -> uiState.message
-                        else -> ""
-                    },
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                Text(
-                    text = when (uiState) {
-                        HomeState.NotLoggedIn -> "login to get your ID code"
-                        HomeState.FetchingCode,
-                        HomeState.GeneratingImage -> "please wait"
-                        HomeState.CodeReady -> "will expire at 12:07"
-                        is HomeState.Error -> uiState.message
-                        else -> ""
-                    },
-                    style = MaterialTheme.typography.titleMedium
-                )
+            SimpleFadeInAnimation(
+                targetState = uiState
+            ) { state ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = when (state) {
+                            HomeState.NotLoggedIn -> "All set! Just waiting for..."
+                            HomeState.FetchingCode -> "Fetching your ID code..."
+                            HomeState.GeneratingImage -> "Generating image..."
+                            HomeState.CodeReady -> "ID code is ready!"
+                            is HomeState.Error -> state.message
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        text = when (state) {
+                            HomeState.NotLoggedIn -> "login to get your ID code"
+                            HomeState.FetchingCode,
+                            HomeState.GeneratingImage -> "please wait"
+                            HomeState.CodeReady -> "valid until ${viewModel.expiryTimeStr()}"
+                            is HomeState.Error -> state.message
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
 
+            SimpleFadeInAnimation(
+                targetState = uiState
+            ) { state ->
+                Box(
+                    modifier = Modifier.size(250.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (state) {
+                        HomeState.CodeReady -> viewModel.imageBitmap?.let {
+                            Image(
+                                bitmap = it,
+                                contentDescription = "ID code",
+                                modifier = Modifier
+                                    .width(viewModel.imageWidth.dp)
+                                    .height(viewModel.imageHeight.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
 
-            Box(
-                modifier = Modifier.size(250.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                when (uiState) {
-                    HomeState.CodeReady -> viewModel.imageBitmap?.let {
-                        Image(
-                            bitmap = it,
-                            contentDescription = "ID code",
-                            modifier = Modifier
-                                .width(viewModel.imageWidth.dp)
-                                .height(viewModel.imageHeight.dp),
-                            contentScale = ContentScale.Fit
+                        HomeState.FetchingCode,
+                        HomeState.GeneratingImage -> CircularProgressIndicator()
+
+                        else -> Icon(
+                            imageVector = if (viewModel.codeType == CodeType.QR_CODE)
+                                Icons.Default.QrCode2
+                            else ImageVector.vectorResource(R.drawable.barcode_24px),
+                            contentDescription = null,
+                            modifier = Modifier.size(250.dp),
+                            tint = Color.LightGray
                         )
                     }
-
-                    HomeState.FetchingCode,
-                    HomeState.GeneratingImage -> CircularProgressIndicator()
-
-                    else -> Icon(
-                        imageVector = if (viewModel.codeType == CodeType.QR_CODE)
-                            Icons.Default.QrCode2
-                        else ImageVector.vectorResource(R.drawable.barcode_24px),
-                        contentDescription = null,
-                        modifier = Modifier.size(250.dp),
-                        tint = Color.LightGray
-                    )
                 }
             }
 
@@ -177,7 +193,7 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
                     ) {
                         if (uiState == HomeState.NotLoggedIn)
                             loginPromptDialogShowing = true
-                        else { /*TODO*/ }
+                        else moreInformationDialogShowing = true
                     }
                 }
             )
@@ -209,6 +225,13 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
             }
         )
     }
+
+    if (moreInformationDialogShowing) {
+        MoreInformationDialog(
+            model = viewModel,
+            onDismiss = { moreInformationDialogShowing = false }
+        )
+    }
 }
 
 @Composable
@@ -234,6 +257,56 @@ fun LoginPromptDialog(
                 Text("Dismiss")
             }
         }
+    )
+}
+
+@Composable
+fun MoreInformationDialog(
+    model: HomeViewModel,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+        title = {
+            Text("More Information")
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "PDDAccessToken",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(getAccessToken() ?: "NULL")
+                Text(
+                    text = "PlainCode",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(model.codeInstance?.code ?: "NULL")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("I got it")
+            }
+        }
+    )
+}
+
+@Composable
+private fun <S> SimpleFadeInAnimation(
+    targetState: S,
+    content: @Composable() AnimatedContentScope.(targetState: S) -> Unit
+) {
+    AnimatedContent(
+        targetState = targetState,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(300)) togetherWith
+                    fadeOut(animationSpec = tween(100))
+        },
+        content = content
     )
 }
 

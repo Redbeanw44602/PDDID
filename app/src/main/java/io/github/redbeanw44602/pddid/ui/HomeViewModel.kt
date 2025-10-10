@@ -14,6 +14,7 @@ import io.github.redbeanw44602.pddid.util.fetchIdentificationCode
 import io.github.redbeanw44602.pddid.util.purgeCookies
 
 import kotlinx.coroutines.launch
+import java.time.format.DateTimeFormatter
 
 sealed class HomeState {
     object NotLoggedIn : HomeState()
@@ -46,6 +47,12 @@ class HomeViewModel : ViewModel() {
         if (uiState is HomeState.CodeReady) {
             refreshImage()
         }
+    }
+
+    fun expiryTimeStr(): String? {
+        return codeInstance?.expiryTime?.format(
+            DateTimeFormatter.ofPattern("HH:mm")
+        )
     }
 
     fun login() {
