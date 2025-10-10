@@ -96,7 +96,7 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
                             HomeState.FetchingCode -> "Fetching your ID code..."
                             HomeState.GeneratingImage -> "Generating image..."
                             HomeState.CodeReady -> "ID code is ready!"
-                            is HomeState.Error -> state.message
+                            is HomeState.Error -> "Something went wrong..."
                             else -> ""
                         },
                         style = MaterialTheme.typography.headlineSmall
@@ -107,7 +107,7 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
                             HomeState.FetchingCode,
                             HomeState.GeneratingImage -> "please wait"
                             HomeState.CodeReady -> "valid until ${viewModel.expiryTimeStr()}"
-                            is HomeState.Error -> state.message
+                            is HomeState.Error -> "unable to fetch ID code"
                             else -> ""
                         },
                         style = MaterialTheme.typography.titleMedium
