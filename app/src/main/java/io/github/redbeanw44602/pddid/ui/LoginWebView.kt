@@ -24,14 +24,17 @@ import io.github.redbeanw44602.pddid.util.getAccessToken
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LoginWebView(
-    onLogin: (accessToken: String) -> Unit
+    modifier: Modifier = Modifier,
+    onLogin: (accessToken: String) -> Unit = {}
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var webView: WebView? by remember { mutableStateOf(null) }
 
     Box(
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
+        modifier = modifier
     ) {
+        // FIXME: WebView state cannot be remembered across recomposes.
         AndroidView(
             factory = { context ->
                 WebView(context).apply {

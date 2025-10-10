@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.redbeanw44602.pddid.data.CodeType
 import io.github.redbeanw44602.pddid.data.IDCode
 import io.github.redbeanw44602.pddid.util.fetchIdentificationCode
+import io.github.redbeanw44602.pddid.util.getAccessToken
 import io.github.redbeanw44602.pddid.util.purgeCookies
 
 import kotlinx.coroutines.launch
@@ -41,6 +42,12 @@ class HomeViewModel : ViewModel() {
 
     val imageWidth: Int get() = if (codeType == CodeType.QR_CODE) 512 else 300
     val imageHeight: Int get() = if (codeType == CodeType.QR_CODE) 512 else 100
+
+    init {
+        getAccessToken()?.let {
+            login()
+        }
+    }
 
     fun toggleCodeType() {
         codeType = if (codeType == CodeType.QR_CODE) CodeType.BAR_CODE else CodeType.QR_CODE

@@ -16,6 +16,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 import org.json.JSONObject
 
+// FIXME: PDDAccessToken seems to have a long validity period, perhaps the automatic refresh cookie
+//        is unnecessary (to be confirmed).
+
 fun getAccessToken(): String? {
     return getCookies(PINDUODUO_MOBILE_URL)["PDDAccessToken"]
 }

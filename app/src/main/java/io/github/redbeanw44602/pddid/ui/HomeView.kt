@@ -43,9 +43,10 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,14 +61,18 @@ import io.github.redbeanw44602.pddid.R
 import io.github.redbeanw44602.pddid.data.CodeType
 import io.github.redbeanw44602.pddid.util.getAccessToken
 
+import kotlinx.coroutines.delay
+
+import java.time.LocalDateTime
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeView(viewModel: HomeViewModel = viewModel()) {
     val uiState = viewModel.uiState
-    var bottomSheetShowing by remember { mutableStateOf(false) }
+    var bottomSheetShowing by rememberSaveable { mutableStateOf(false) }
     val bottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var loginPromptDialogShowing by remember { mutableStateOf(false) }
-    var moreInformationDialogShowing by remember { mutableStateOf(false) }
+    var loginPromptDialogShowing by rememberSaveable { mutableStateOf(false) }
+    var moreInformationDialogShowing by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { paddingValues ->
         Column(
@@ -200,6 +205,8 @@ fun HomeView(viewModel: HomeViewModel = viewModel()) {
         }
     }
 
+    AutoRefreshTimer(viewModel)
+
     if (bottomSheetShowing) {
         ModalBottomSheet(
             onDismissRequest = { bottomSheetShowing = false },
@@ -258,6 +265,21 @@ fun LoginPromptDialog(
             }
         }
     )
+}
+
+@Composable
+fun AutoRefreshTimer(
+    model: HomeViewModel
+) {
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (model.codeInstance != null
+                && LocalDateTime.now().isAfter(model.codeInstance!!.expiryTime)) {
+                model.refetchCode()
+            }
+            delay(1000L)
+        }
+    }
 }
 
 @Composable
