@@ -4,6 +4,7 @@
 /.idea
 /.kotlin
 .DS_Store
+/app/release
 /build
 /captures
 .externalNativeBuild
