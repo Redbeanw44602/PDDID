@@ -2,6 +2,7 @@ package io.github.redbeanw44602.pddid.data
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
@@ -37,7 +38,13 @@ data class IDCode(
         height: Int,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE
-    ): ImageBitmap {
+    ): Bitmap {
+        val cacheKey = "${width}_${height}_${codeType}_${foregroundColor}_${backgroundColor}"
+        
+        bitmapCache.get(cacheKey)?.let {
+            return it
+        }
+
         return withContext(Dispatchers.Default) {
             val hints = hashMapOf<EncodeHintType, Any>().apply {
                 put(EncodeHintType.CHARACTER_SET, "UTF-8")
@@ -61,11 +68,22 @@ data class IDCode(
                 }
             }
 
-            bitmap.asImageBitmap()
+            bitmapCache.put(cacheKey, bitmap)
+
+            bitmap
         }
     }
 
     companion object {
+
+        private val maxMemory = (Runtime.getRuntime().maxMemory() / 1024).toInt()
+        private val cacheSize = maxMemory / 32
+
+        private val bitmapCache = object : LruCache<String, Bitmap>(cacheSize) {
+            override fun sizeOf(key: String, bitmap: Bitmap): Int {
+                return bitmap.byteCount / 1024
+            }
+        }
 
         fun createWithMillis(code: String, millis: Long): IDCode {
             return IDCode(

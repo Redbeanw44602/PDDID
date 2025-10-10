@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
@@ -74,7 +75,7 @@ class HomeViewModel : ViewModel() {
             codeInstance?.let {
                 uiState = HomeState.GeneratingImage
                 try {
-                    imageBitmap = it.generateImage(codeType, imageWidth, imageHeight)
+                    imageBitmap = it.generateImage(codeType, imageWidth, imageHeight).asImageBitmap()
                     uiState = HomeState.CodeReady
                 } catch (e: Exception) {
                     uiState = HomeState.Error(e.message ?: "Unknown error")
